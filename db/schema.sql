@@ -1,5 +1,16 @@
--- Step 1 tables. Safe to run many times (IF NOT EXISTS).
+-- Safe to run many times (IF NOT EXISTS). Run with: npm run db:setup
 
+-- Step 2: users (created first because stations will point to them)
+CREATE TABLE IF NOT EXISTS users (
+  id             SERIAL PRIMARY KEY,
+  name           TEXT NOT NULL,
+  email          TEXT NOT NULL UNIQUE,
+  password_hash  TEXT NOT NULL,
+  role           TEXT NOT NULL DEFAULT 'driver' CHECK (role IN ('driver', 'operator', 'admin')),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Step 1: stations and chargers
 CREATE TABLE IF NOT EXISTS stations (
   id          SERIAL PRIMARY KEY,
   name        TEXT NOT NULL,
@@ -7,6 +18,10 @@ CREATE TABLE IF NOT EXISTS stations (
   address     TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Step 2 change: every station now has an owner (the operator who created it).
+-- ALTER TABLE changes an existing table without deleting its data.
+ALTER TABLE stations ADD COLUMN IF NOT EXISTS owner_id INTEGER REFERENCES users(id);
 
 CREATE TABLE IF NOT EXISTS chargers (
   id              SERIAL PRIMARY KEY,
@@ -17,6 +32,6 @@ CREATE TABLE IF NOT EXISTS chargers (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Index: we will often search stations by city and chargers by station.
 CREATE INDEX IF NOT EXISTS idx_stations_city ON stations (city);
+CREATE INDEX IF NOT EXISTS idx_stations_owner ON stations (owner_id);
 CREATE INDEX IF NOT EXISTS idx_chargers_station ON chargers (station_id);

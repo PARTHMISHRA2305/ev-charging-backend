@@ -1,4 +1,4 @@
-# EV Charging Backend: Step 1
+# EV Charging Backend
 
 Goal of this step: a running server, a database, and your first real API.
 

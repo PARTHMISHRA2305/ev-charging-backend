@@ -1,4 +1,5 @@
 const express = require("express");
+const authRouter = require("./routes/auth");
 const stationsRouter = require("./routes/stations");
 
 const app = express();
@@ -10,6 +11,7 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+app.use("/auth", authRouter);
 app.use("/stations", stationsRouter);
 
 // Runs when no route matched.
