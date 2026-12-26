@@ -35,3 +35,28 @@ CREATE TABLE IF NOT EXISTS chargers (
 CREATE INDEX IF NOT EXISTS idx_stations_city ON stations (city);
 CREATE INDEX IF NOT EXISTS idx_stations_owner ON stations (owner_id);
 CREATE INDEX IF NOT EXISTS idx_chargers_station ON chargers (station_id);
+
+-- Step 3: time slots for chargers.
+-- btree_gist lets us use "=" on charger_id inside a GiST index (needed by the rule below).
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE TABLE IF NOT EXISTS slots (
+  id          SERIAL PRIMARY KEY,
+  charger_id  INTEGER NOT NULL REFERENCES chargers(id) ON DELETE CASCADE,
+  starts_at   TIMESTAMPTZ NOT NULL,
+  ends_at     TIMESTAMPTZ NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'held', 'booked')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CHECK (ends_at > starts_at),
+
+  -- The database itself refuses two slots of the SAME charger whose time ranges overlap.
+  -- tstzrange(a, b) means "from a up to (not including) b", so 10:00-10:45 and
+  -- 10:45-11:30 are allowed (they touch but do not overlap).
+  CONSTRAINT slots_no_overlap
+    EXCLUDE USING gist (charger_id WITH =, tstzrange(starts_at, ends_at) WITH &&)
+);
+
+CREATE INDEX IF NOT EXISTS idx_slots_charger_start ON slots (charger_id, starts_at);
+-- Partial index: only indexes rows that are still available. Search only needs those.
+CREATE INDEX IF NOT EXISTS idx_slots_available_start ON slots (starts_at) WHERE status = 'available';
